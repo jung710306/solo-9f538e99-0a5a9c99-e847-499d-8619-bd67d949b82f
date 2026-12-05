@@ -155,15 +155,31 @@ def create_release_order(conn, payload: dict[str, Any], operator: str = "duty-pa
 
     try:
         with dict_cursor(conn) as cur:
-            cur.execute(
-                """
-                INSERT INTO release_orders (id, order_code, title)
-                VALUES (COALESCE(%s, nextval(pg_get_serial_sequence('release_orders','id'))),
-                        %s, %s)
-                RETURNING id, order_code, title, created_at
-                """,
-                (oid, code, title),
-            )
+            if oid is None:
+                # 网页留空 ID：不在应用层调用 nextval，而是省略 id 列，
+                # 由数据库列默认 next_release_order_id() 分配。该分配器会
+                # 跳过 release_orders 已占用 ID 以及 release_events /
+                # quarantine_events 中所有待补录的引用 ID（含连续多个），
+                # 与“普通 SQL 省略 ID 插入”走同一条数据库路径。
+                cur.execute(
+                    """
+                    INSERT INTO release_orders (order_code, title)
+                    VALUES (%s, %s)
+                    RETURNING id, order_code, title, created_at
+                    """,
+                    (code, title),
+                )
+            else:
+                # 手填原 ID（如孤儿事件引用的 9002）：显式值绕过列默认的
+                # 跳过式分配，照常补录，把旧事件对到正确的发布单上。
+                cur.execute(
+                    """
+                    INSERT INTO release_orders (id, order_code, title)
+                    VALUES (%s, %s, %s)
+                    RETURNING id, order_code, title, created_at
+                    """,
+                    (oid, code, title),
+                )
             order = dict(cur.fetchone())
         conn.commit()
     except psycopg2.errors.UniqueViolation as exc:

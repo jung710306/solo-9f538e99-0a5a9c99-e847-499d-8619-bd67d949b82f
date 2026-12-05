@@ -33,9 +33,16 @@ VALUES
     (104, 9004, 'published', '{"legacy": true, "note": "旧系统遗留孤儿 D"}'::jsonb, 'legacy-import', now() - interval '27 day')
 ON CONFLICT (id) DO NOTHING;
 
--- 让 identity 序列越过显式种子 id，避免后续自动分配撞号
+-- 让 identity 序列越过显式种子 id，避免后续自动分配撞号。
+-- 04_order_id_allocator.sql 会把 release_orders.id 从 IDENTITY 改为
+-- next_release_order_id() 默认（序列重建为同名 release_orders_id_seq），
+-- 因此这里用 COALESCE 兼容“原始 identity 列”与“已迁移列”两种状态，
+-- 保证整个 db/init 目录可重复执行。
 SELECT setval(
-    pg_get_serial_sequence('release_orders', 'id'),
+    COALESCE(
+        pg_get_serial_sequence('release_orders', 'id'),
+        'public.release_orders_id_seq'
+    )::regclass,
     GREATEST((SELECT COALESCE(max(id), 1) FROM release_orders), 1)
 );
 SELECT setval(

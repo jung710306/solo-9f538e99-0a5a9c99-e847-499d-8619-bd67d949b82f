@@ -4,6 +4,7 @@ from flask import Flask, jsonify
 
 from .config import Config
 from .db import close_conn, init_pool
+from .migrations import apply_startup_migrations
 from .services import ApiError
 
 
@@ -17,6 +18,9 @@ def create_app(config_object: type | None = None) -> Flask:
     app.json.ensure_ascii = False
 
     init_pool(app)
+    # 幂等执行 db/init/04_order_id_allocator.sql：全新卷由 init 目录执行过，
+    # 沿用旧 pgdata 卷时在这里完成自动编号修复的数据库升级。
+    apply_startup_migrations(app)
     app.teardown_request(close_conn)
 
     from .api import api_bp

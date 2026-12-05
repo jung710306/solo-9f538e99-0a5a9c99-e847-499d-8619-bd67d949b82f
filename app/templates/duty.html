@@ -64,6 +64,7 @@
         <label>发布单 ID（可选）
           <input name="id" id="order-id" type="number" min="1" placeholder="例如 9002；填孤儿引用的缺失 ID 即可接续">
         </label>
+        <p class="hint">留空时由数据库自动编号：会跳过原表与隔离表中旧事件正在等待补录的 ID（如 9001–9004），连续遇到也会在一次提交内拿到可用号；手填原 ID 则照常补单。</p>
         <label>发布单号 *
           <input name="order_code" id="order-code" required placeholder="REL-2026-9002">
         </label>
